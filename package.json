@@ -1,0 +1,14 @@
+{
+  "name": "doubao-video-offload",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Zero-dependency Antigravity plugin + Chrome MV3 extension + MCP server to generate videos via Doubao Web (Seedance 2.0 Mini).",
+  "engines": {
+    "node": ">=22.4.0"
+  },
+  "scripts": {
+    "start": "node mcp/server.mjs",
+    "check": "node scripts/check.mjs"
+  }
+}

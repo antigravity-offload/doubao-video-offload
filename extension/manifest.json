@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Doubao Video Offload Bridge",
+  "version": "1.0.0",
+  "description": "Connects your logged-in Doubao Web tab (www.doubao.com/chat/, Seedance 2.0 Mini) to Antigravity's local MCP server for automated video generation.",
+  "permissions": ["tabs", "alarms", "storage"],
+  "host_permissions": [
+    "https://www.doubao.com/*",
+    "https://*.doubao.com/*",
+    "http://127.0.0.1/*"
+  ],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "content_scripts": [
+    {
+      "matches": ["https://www.doubao.com/*"],
+      "js": ["content.js"],
+      "css": ["island.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

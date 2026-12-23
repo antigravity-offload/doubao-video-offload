@@ -1,0 +1,9 @@
+{
+  "mcpServers": {
+    "doubao-video-offload-bridge": {
+      "command": "node",
+      "type": "stdio",
+      "args": ["mcp/server.mjs"]
+    }
+  }
+}

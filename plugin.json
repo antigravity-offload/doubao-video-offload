@@ -1,0 +1,14 @@
+{
+  "name": "doubao-video-offload",
+  "displayName": "Doubao Video Offload",
+  "version": "1.0.0",
+  "author": "Ar4shi",
+  "homepage": "https://github.com/antigravity-offload/doubao-video-offload",
+  "repository": "https://github.com/antigravity-offload/doubao-video-offload",
+  "description": "Zero-dependency Antigravity plugin + Chrome MV3 extension + MCP bridge to generate videos via your logged-in Doubao Web tab (www.doubao.com/chat/, Seedance 2.0 Mini / Fast, with aspect ratio, duration, first/last frame upload, and direct MP4 disk save).",
+  "suggestedPrompts": [
+    "帮我完成豆包视频外脑插件的首次配置与连通测试",
+    "用豆包的 Seedance 2.0 Mini 模型生成一段 16:9 4s 的图生视频并保存为 MP4",
+    "检查豆包视频外脑状态与当前页面参数"
+  ]
+}

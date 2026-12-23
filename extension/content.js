@@ -431,7 +431,13 @@
 
   async function setDoubaoModel(targetModel) {
     const targetNorm = normalizeModelName(targetModel).toLowerCase();
-    const trigger = findModelTriggerButton();
+    let trigger = null;
+    const triggerDeadline = Date.now() + 5000;
+    while (Date.now() < triggerDeadline) {
+      trigger = findModelTriggerButton();
+      if (trigger) break;
+      await sleep(250);
+    }
     if (!trigger) return { ok: false, reason: 'model_trigger_not_found' };
 
     const curNorm = normalizeModelName(trigger.innerText || trigger.textContent).toLowerCase();
@@ -582,7 +588,13 @@
   }
 
   async function setRatioAndDuration(aspectRatio, duration) {
-    const trigger = findRatioDurationTriggerButton();
+    let trigger = null;
+    const triggerDeadline = Date.now() + 5000;
+    while (Date.now() < triggerDeadline) {
+      trigger = findRatioDurationTriggerButton();
+      if (trigger) break;
+      await sleep(250);
+    }
     if (!trigger) return { ok: false, reason: 'ratio_duration_trigger_not_found' };
 
     dispatchRealClick(trigger);

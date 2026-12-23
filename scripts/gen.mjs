@@ -37,7 +37,7 @@ async function main() {
   } else {
     if (!opts.prompt || !opts.outputPath) {
       console.error(
-        'Usage: node gen.mjs --prompt "..." --outputPath "d:/path/out.mp4" [--model "Seedance 2.0 Mini"] [--aspectRatio 16:9] [--duration 4] [--firstFrame "d:/a.png"] [--lastFrame "d:/b.png"] [--ref "d:/r1.png,d:/r2.png"] [--newChat true|false] [--timeoutMs 300000]',
+        'Usage: node gen.mjs --prompt "..." --outputPath "d:/path/out.mp4" [--model "Seedance 2.0 Mini"] [--aspectRatio 16:9] [--duration 4] [--firstFrame "d:/a.png"] [--lastFrame "d:/b.png"] [--ref "d:/r1.png,d:/r2.png"] [--newChat true|false] [--dryRun] [--timeoutMs 300000]',
       );
       process.exit(1);
     }
@@ -48,6 +48,7 @@ async function main() {
       aspectRatio: opts.aspectRatio || '16:9',
       duration: opts.duration !== undefined ? Number(opts.duration) : 4,
       newChat: opts.newChat === undefined ? true : String(opts.newChat).toLowerCase() !== 'false',
+      dryRun: Boolean(opts.dryRun),
       timeoutMs: Number(opts.timeoutMs || 300000),
     };
     if (opts.firstFrame) toolArgs.firstFrameImagePath = String(opts.firstFrame);

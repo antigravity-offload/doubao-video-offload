@@ -292,7 +292,7 @@ async function handleHubRequest(action, payload) {
     try {
       const tab = await getOrCreateDoubaoTab({ createIfMissing: true });
 
-      if (payload.newChat || !tab.url?.startsWith(DOUBAO_CHAT_URL)) {
+      if (payload.newChat || !/^https:\/\/www\.doubao\.com\/chat(\/|\?|$)/.test(tab.url || '')) {
         await chrome.tabs.update(tab.id, { url: DOUBAO_CHAT_URL });
         await waitForTabReady(tab.id, 25000);
         // Allow Doubao SPA to hydrate composer & video tools.

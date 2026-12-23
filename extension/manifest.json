@@ -15,6 +15,12 @@
   "content_scripts": [
     {
       "matches": ["https://www.doubao.com/*"],
+      "js": ["page-hook.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://www.doubao.com/*"],
       "js": ["content.js"],
       "css": ["island.css"],
       "run_at": "document_idle"

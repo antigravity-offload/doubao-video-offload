@@ -108,6 +108,11 @@ const TOOLS = [
           default: true,
           description: 'Start a fresh Doubao chat before generating (true) or reuse the current thread (false)',
         },
+        dryRun: {
+          type: 'boolean',
+          default: false,
+          description: 'Configure video mode, model, ratio/duration, upload images, and fill prompt without clicking send',
+        },
         timeoutMs: {
           type: 'integer',
           minimum: 30000,
@@ -351,10 +356,25 @@ async function executeLocally(toolName, args = {}) {
       duration,
       referenceImages,
       newChat: args.newChat !== undefined ? Boolean(args.newChat) : true,
+      dryRun: Boolean(args.dryRun),
       timeoutMs,
     };
 
     const res = await callExtension('generate_video', payload, timeoutMs + 45000);
+    if (res.dryRun || payload.dryRun) {
+      return JSON.stringify(
+        {
+          ok: true,
+          dryRun: true,
+          model: res.activeModel || model,
+          appliedSettings: res.appliedSettings || {},
+          warnings: res.warnings || [],
+          domProbe: res.domProbe || null,
+        },
+        null,
+        2,
+      );
+    }
     const savedFile = await saveVideoResult(res, outputPath);
 
     return JSON.stringify(

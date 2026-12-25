@@ -494,15 +494,78 @@
     };
   }
 
+  function readDurationLabelFromPopover(popover) {
+    const labelMatch = (popover.innerText || '').match(/时长\s*(\d{1,2})\s*s/i);
+    if (labelMatch) return Number(labelMatch[1]);
+    return null;
+  }
+
   function readDurationFromPopover(popover) {
+    const labelVal = readDurationLabelFromPopover(popover);
+    if (Number.isFinite(labelVal) && labelVal > 0) return labelVal;
     const slider = queryAllDeep('input[type="range"], [role="slider"]', popover).find(isVisible);
     if (slider) {
       const val = Number(slider.value ?? slider.getAttribute('aria-valuenow'));
       if (Number.isFinite(val) && val > 0) return val;
     }
-    const labelMatch = (popover.innerText || '').match(/时长\s*(\d{1,2})\s*s/i);
-    if (labelMatch) return Number(labelMatch[1]);
     return null;
+  }
+
+  function setNativeRangeValue(rangeInput, desired) {
+    const prevValue = rangeInput.value;
+    const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
+    if (setter) setter.call(rangeInput, String(desired));
+    else rangeInput.value = String(desired);
+    const tracker = rangeInput._valueTracker;
+    if (tracker && typeof tracker.setValue === 'function') {
+      tracker.setValue(prevValue);
+    }
+    rangeInput.dispatchEvent(new Event('input', { bubbles: true }));
+    rangeInput.dispatchEvent(new Event('change', { bubbles: true }));
+  }
+
+  function dispatchTrackClickAtDuration(targetEl, desired, min, max) {
+    const span = Math.max(max - min, 1);
+    const ratio = Math.min(Math.max((desired - min) / span, 0), 1);
+    const rect = targetEl.getBoundingClientRect();
+    const clientX = rect.left + rect.width * ratio;
+    const clientY = rect.top + rect.height / 2;
+    for (const evtName of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
+      const Ctor = evtName.startsWith('pointer') ? PointerEvent : MouseEvent;
+      targetEl.dispatchEvent(
+        new Ctor(evtName, {
+          bubbles: true,
+          cancelable: true,
+          view: window,
+          clientX,
+          clientY,
+          button: 0,
+          buttons: evtName.endsWith('down') ? 1 : 0,
+        }),
+      );
+    }
+  }
+
+  function readDurationFromTriggerButton() {
+    const text = getActiveRatioDurationText() || '';
+    const m = text.match(/(\d{1,2})\s*s\b/i);
+    return m ? Number(m[1]) : null;
+  }
+
+  async function fineTuneSliderWithKeys(focusEl, popover, desired) {
+    let actual = readDurationFromPopover(popover);
+    if (!focusEl || actual === null || actual === desired) return actual;
+    focusEl.focus();
+    for (let step = 0; step < 15 && actual !== desired; step += 1) {
+      const key = actual < desired ? 'ArrowRight' : 'ArrowLeft';
+      focusEl.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true }));
+      focusEl.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true }));
+      await sleep(80);
+      const next = readDurationFromPopover(popover);
+      if (next === actual) break;
+      actual = next;
+    }
+    return actual;
   }
 
   async function setDurationInPopover(popover, targetDuration) {
@@ -512,16 +575,40 @@
       return { ok: true, alreadySet: true, value: `${desired}s` };
     }
 
-    // Strategy 1: Native range input
+    const readVerifiedDuration = () => {
+      const triggerVal = readDurationFromTriggerButton();
+      const labelVal = readDurationLabelFromPopover(popover);
+      const sliderVal = readDurationFromPopover(popover);
+      return labelVal ?? triggerVal ?? sliderVal;
+    };
+
+    // Strategy 1: Native range input (with React _valueTracker reset + pointer click fallback + verification)
     const rangeInput = queryAllDeep('input[type="range"]', popover).find(isVisible);
     if (rangeInput) {
-      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set;
-      if (setter) setter.call(rangeInput, String(desired));
-      else rangeInput.value = String(desired);
-      rangeInput.dispatchEvent(new Event('input', { bubbles: true }));
-      rangeInput.dispatchEvent(new Event('change', { bubbles: true }));
+      const min = Number(rangeInput.min !== '' ? rangeInput.min : 4);
+      const max = Number(rangeInput.max !== '' ? rangeInput.max : 15);
+
+      // Attempt 1a: Native value setter with React _valueTracker reset
+      setNativeRangeValue(rangeInput, desired);
       await sleep(200);
-      return { ok: true, value: `${desired}s`, actual: readDurationFromPopover(popover) };
+      let actual = readVerifiedDuration();
+      if (actual === desired) {
+        return { ok: true, value: `${desired}s`, actual, method: 'range-tracker' };
+      }
+
+      // Attempt 1b: Simulated pointer/mouse click at exact coordinate on the range input
+      dispatchTrackClickAtDuration(rangeInput, desired, min, max);
+      await sleep(200);
+      actual = readVerifiedDuration();
+      if (actual === desired) {
+        return { ok: true, value: `${desired}s`, actual, method: 'range-click' };
+      }
+
+      // Attempt 1c: Keyboard arrow fine-tuning
+      actual = await fineTuneSliderWithKeys(rangeInput, popover, desired);
+      if (actual === desired) {
+        return { ok: true, value: `${desired}s`, actual, method: 'range-keys' };
+      }
     }
 
     // Strategy 2: Custom [role="slider"] or widest slider track inside popover
@@ -539,48 +626,20 @@
     const track = trackCandidates[0] || null;
 
     if (track) {
-      const min = Number(slider?.getAttribute('aria-valuemin') ?? 4);
-      const max = Number(slider?.getAttribute('aria-valuemax') ?? 15);
-      const span = Math.max(max - min, 1);
-      const ratio = Math.min(Math.max((desired - min) / span, 0), 1);
-      const rect = track.getBoundingClientRect();
-      const clientX = rect.left + rect.width * ratio;
-      const clientY = rect.top + rect.height / 2;
-
-      for (const evtName of ['pointerdown', 'mousedown', 'pointerup', 'mouseup', 'click']) {
-        const Ctor = evtName.startsWith('pointer') ? PointerEvent : MouseEvent;
-        track.dispatchEvent(
-          new Ctor(evtName, {
-            bubbles: true,
-            cancelable: true,
-            view: window,
-            clientX,
-            clientY,
-            button: 0,
-            buttons: evtName.endsWith('down') ? 1 : 0,
-          }),
-        );
-      }
+      const min = Number(slider?.getAttribute('aria-valuemin') ?? rangeInput?.min ?? 4);
+      const max = Number(slider?.getAttribute('aria-valuemax') ?? rangeInput?.max ?? 15);
+      dispatchTrackClickAtDuration(track, desired, min, max);
       await sleep(220);
 
-      // Fine-tune with keyboard arrows if still slightly off
-      let actual = readDurationFromPopover(popover);
-      if (slider && actual !== null && actual !== desired) {
-        slider.focus();
-        for (let step = 0; step < 15 && actual !== desired; step += 1) {
-          const key = actual < desired ? 'ArrowRight' : 'ArrowLeft';
-          slider.dispatchEvent(new KeyboardEvent('keydown', { key, code: key, bubbles: true }));
-          slider.dispatchEvent(new KeyboardEvent('keyup', { key, code: key, bubbles: true }));
-          await sleep(80);
-          const next = readDurationFromPopover(popover);
-          if (next === actual) break;
-          actual = next;
-        }
-      }
-
+      let actual = await fineTuneSliderWithKeys(slider || rangeInput, popover, desired);
       if (actual === desired) {
-        return { ok: true, value: `${desired}s`, actual };
+        return { ok: true, value: `${desired}s`, actual, method: 'track-click' };
       }
+      return { ok: false, reason: 'duration_mismatch', desired, actual };
+    }
+
+    if (rangeInput) {
+      const actual = readVerifiedDuration();
       return { ok: false, reason: 'duration_mismatch', desired, actual };
     }
 
@@ -639,6 +698,19 @@
     await closeOverlays();
     await sleep(150);
     const afterText = getActiveRatioDurationText();
+    if (duration != null && afterText) {
+      const m = afterText.match(/(\d{1,2})\s*s\b/i);
+      const desired = Math.min(Math.max(Math.round(Number(duration)), 4), 15);
+      if (m && Number(m[1]) !== desired) {
+        details.duration = {
+          ...(details.duration || {}),
+          ok: false,
+          reason: 'duration_not_applied_on_trigger',
+          desired,
+          actual: Number(m[1]),
+        };
+      }
+    }
     const ok =
       (!details.aspectRatio || details.aspectRatio.ok) && (!details.duration || details.duration.ok);
     return { ok, afterText, ...details };
